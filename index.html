@@ -3277,6 +3277,11 @@
       delBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         if (!confirm(`¿Borrar el mazo "${deck.name}"?`)) return;
+        if (deck.remoteId) {
+          const delMap = loadDeletedRemote();
+          delMap[deck.remoteId] = deck.remoteVersion || 1;
+          saveDeletedRemote(delMap);
+        }
         decks = decks.filter(d => d.id !== deck.id);
         saveDecks();
         if (activeDeckId === deck.id) selectDeck(decks[0] ? decks[0].id : "");
@@ -3455,6 +3460,105 @@
       }
     }
 
+    // Sincronización automática de biblioteca en GitHub (mazos/index.json)
+    const STORAGE_DELETED_REMOTE_KEY = "flashcards_deleted_remote_v1";
+
+    function loadDeletedRemote() {
+      try {
+        const raw = localStorage.getItem(STORAGE_DELETED_REMOTE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") return parsed;
+        }
+      } catch {}
+      return {};
+    }
+
+    function saveDeletedRemote(map) {
+      localStorage.setItem(STORAGE_DELETED_REMOTE_KEY, JSON.stringify(map));
+    }
+
+    async function syncRemoteDecks() {
+      try {
+        const res = await fetch("./mazos/index.json", { cache: "no-store" });
+        if (!res.ok) return;
+        const catalog = await res.json();
+        if (!Array.isArray(catalog)) return;
+
+        const deletedMap = loadDeletedRemote();
+        let decksChanged = false;
+        let foldersChanged = false;
+
+        for (const entry of catalog) {
+          if (!entry || !entry.id || !entry.file) continue;
+          const ver = Number(entry.version || 1);
+          const existing = decks.find(d => d.remoteId === entry.id || d.id === entry.id);
+
+          if (!existing && deletedMap[entry.id] && deletedMap[entry.id] >= ver) {
+            continue;
+          }
+          if (existing && Number(existing.remoteVersion || 0) >= ver) {
+            continue;
+          }
+
+          const mdRes = await fetch(entry.file, { cache: "no-store" });
+          if (!mdRes.ok) continue;
+          const mdText = await mdRes.text();
+          const { items: parsed, frontLabel, backLabel } = parseMarkdownToItems(mdText);
+          if (parsed.length === 0) continue;
+
+          if (existing) {
+            existing.name = entry.name || existing.name;
+            existing.items = parsed;
+            existing.frontLabel = frontLabel || "Definición";
+            existing.backLabel = backLabel || "Concepto";
+            existing.remoteId = entry.id;
+            existing.remoteVersion = ver;
+            decksChanged = true;
+          } else {
+            let folderId = null;
+            if (entry.folder) {
+              let folderObj = folders.find(f => f.name === entry.folder && !f.parentId);
+              if (!folderObj) {
+                folderObj = { id: "folder_gh_" + Date.now() + "_" + Math.floor(Math.random() * 1000), name: entry.folder, parentId: null };
+                folders.push(folderObj);
+                foldersChanged = true;
+              }
+              folderId = folderObj.id;
+            }
+            decks.push({
+              id: entry.id,
+              remoteId: entry.id,
+              remoteVersion: ver,
+              name: entry.name || entry.id,
+              items: parsed,
+              frontLabel: frontLabel || "Definición",
+              backLabel: backLabel || "Concepto",
+              folderId,
+              builtin: false
+            });
+            decksChanged = true;
+          }
+        }
+
+        if (foldersChanged) saveFolders();
+        if (decksChanged) {
+          saveDecks();
+          if (!activeDeckId && decks.length > 0) {
+            selectDeck(decks[0].id);
+          } else if (activeDeckId) {
+            const active = decks.find(d => d.id === activeDeckId);
+            if (active) {
+              items = active.items;
+              activeDeckName = active.name || "";
+              assignDeckSprites(items);
+            }
+          }
+          renderDeckList();
+        }
+      } catch {}
+    }
+
     // Registrar Service Worker
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
@@ -3465,6 +3569,7 @@
     if (activeDeckId) selectDeck(activeDeckId);
     showHomeView();
     checkExternalInputs();
+    syncRemoteDecks();
   </script>
 </body>
 </html>

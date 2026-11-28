@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flashcards-estudio-v57';
+const CACHE_NAME = 'flashcards-estudio-v58';
 const ASSETS = [
   './',
   './index.html',
@@ -55,7 +55,8 @@ self.addEventListener('fetch', event => {
   if (!event.request.url.startsWith(self.location.origin)) return;
 
   const isHtml = event.request.mode === 'navigate' || event.request.url.endsWith('.html') || event.request.url.endsWith('/');
-  if (isHtml) {
+  const isMazos = event.request.url.includes('/mazos/');
+  if (isHtml || isMazos) {
     event.respondWith(
       fetch(event.request.url, { cache: 'no-store' })
         .then(response => {
