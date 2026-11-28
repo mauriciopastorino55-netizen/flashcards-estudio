@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flashcards-estudio-v56';
+const CACHE_NAME = 'flashcards-estudio-v57';
 const ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const ASSETS = [
   './emojis-poesia.png',
   './emojis-frayluis.png',
   './emojis-garcilaso.png',
-  './emojis-sanjuan.png'
+  './emojis-sanjuan.png',
+  './emojis-borges-infamia.png'
 ];
 
 self.addEventListener('install', event => {
