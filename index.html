@@ -1655,6 +1655,11 @@
       <div class="switch" id="invertSwitch"></div>
     </div>
 
+    <div class="toggle-row" id="randomOrderRow">
+      <span>Orden aleatorio de tarjetas</span>
+      <div class="switch" id="randomOrderSwitch"></div>
+    </div>
+
     <div class="toggle-row" id="deckTagRow">
       <span>Etiqueta de obra en Concepto</span>
       <div class="switch" id="deckTagSwitch"></div>
@@ -2013,6 +2018,7 @@
 
     function refillBag() {
       bag = [...items];
+      if (!isRandomOrder) return;
       for (let i = bag.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [bag[i], bag[j]] = [bag[j], bag[i]];
@@ -2848,6 +2854,16 @@
       invertSwitch.classList.toggle("on", isInverted);
       localStorage.setItem("flashcards_inverted", isInverted ? "1" : "0");
       if (history[historyIndex]) renderEntry(history[historyIndex], historyIndex + 1);
+    });
+
+    let isRandomOrder = localStorage.getItem("flashcards_random_order") !== "0";
+    const randomOrderSwitch = document.getElementById("randomOrderSwitch");
+    randomOrderSwitch.classList.toggle("on", isRandomOrder);
+    document.getElementById("randomOrderRow").addEventListener("click", () => {
+      isRandomOrder = !isRandomOrder;
+      randomOrderSwitch.classList.toggle("on", isRandomOrder);
+      localStorage.setItem("flashcards_random_order", isRandomOrder ? "1" : "0");
+      if (activeDeckId && items.length > 0) selectDeck(activeDeckId);
     });
 
     let showDeckTag = localStorage.getItem("flashcards_deck_tag_on") !== "0";

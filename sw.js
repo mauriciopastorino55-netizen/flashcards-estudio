@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flashcards-estudio-v58';
+const CACHE_NAME = 'flashcards-estudio-v59';
 const ASSETS = [
   './',
   './index.html',
